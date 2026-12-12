@@ -27,6 +27,20 @@ struct SpeedHeader: View {
     @EnvironmentObject var nav: NavigationEngine
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            header
+            if nav.isNavigating {
+                Text(nav.upcomingInstruction)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(PP.text.opacity(0.85))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: -2) {
                 Text("\(Int(location.speedKmh.rounded()))")

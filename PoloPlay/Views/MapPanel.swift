@@ -107,7 +107,7 @@ struct MapPanel: View {
             }
             if nav.distanceToManeuver < 250 { distance = min(distance, 380) }
             // Araç ekranın alt üçte birinde: kamera aracın önüne bakar
-            let center = Self.offset(loc.coordinate, meters: distance * 0.3, bearing: heading)
+            let center = Self.offset(loc.coordinate, meters: distance * 0.12, bearing: heading)
             let camera = MapCamera(centerCoordinate: center, distance: distance, heading: heading, pitch: 60)
             withAnimation(.linear(duration: 0.9)) { position = .camera(camera) }
         } else {
@@ -146,9 +146,7 @@ struct MapPanel: View {
     private var overlays: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 10) {
-                if nav.isNavigating {
-                    TurnCard()
-                } else {
+                if !nav.isNavigating {
                     SearchPill()
                 }
                 Spacer(minLength: 8)
@@ -158,45 +156,50 @@ struct MapPanel: View {
 
             Spacer(minLength: 0)
 
-            HStack(alignment: .bottom) {
-                Spacer()
-                mapButtons
-            }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 10)
-            .animation(.easeInOut(duration: 0.2), value: following)
-
             if nav.isNavigating {
-                TripBar()
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 10)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-    }
-
-    /// Navigasyonda yan yana (yer kazanmak için), normalde alt alta
-    @ViewBuilder
-    private var mapButtons: some View {
-        let layout = nav.isNavigating ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 10))
-        layout {
-                    if nav.isNavigating {
-                        RoundIconButton(icon: voiceGuidance ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                                        tint: voiceGuidance ? PP.text : PP.red) {
-                            voiceGuidance.toggle()
-                            if !voiceGuidance { AudioRouter.shared.stopSpeaking() }
-                        }
-                        RoundIconButton(icon: "point.topleft.down.curvedto.point.bottomright.up") { showOverview() }
-                    }
-                    RoundIconButton(icon: "square.3.layers.3d", tint: satellite ? PP.accent : PP.text) {
-                        satellite.toggle()
-                    }
+                HStack {
+                    Spacer()
                     if !following {
                         RoundIconButton(icon: "location.fill", tint: PP.accent) { recenter() }
                             .transition(.scale.combined(with: .opacity))
                     }
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 8)
+                TripBar {
+                    SmallMapButton(icon: voiceGuidance ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                                   tint: voiceGuidance ? PP.text : PP.red) {
+                        voiceGuidance.toggle()
+                        if !voiceGuidance { AudioRouter.shared.stopSpeaking() }
+                    }
+                    SmallMapButton(icon: "point.topleft.down.curvedto.point.bottomright.up") { showOverview() }
+                    SmallMapButton(icon: "square.3.layers.3d", tint: satellite ? PP.accent : PP.text) {
+                        satellite.toggle()
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else {
+                HStack(alignment: .bottom) {
+                    Spacer()
+                    VStack(spacing: 10) {
+                        RoundIconButton(icon: "square.3.layers.3d", tint: satellite ? PP.accent : PP.text) {
+                            satellite.toggle()
+                        }
+                        if !following {
+                            RoundIconButton(icon: "location.fill", tint: PP.accent) { recenter() }
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
+            }
         }
+        .animation(.easeInOut(duration: 0.2), value: following)
     }
+
 }
 
 /// Tesla tarzı konum oku
@@ -219,6 +222,25 @@ struct NavArrow: View {
                 .rotationEffect(.degrees(moving ? rotation : 0))
         }
         .animation(.easeOut(duration: 0.5), value: rotation)
+    }
+}
+
+/// Varış çubuğundaki küçük yuvarlak düğme
+struct SmallMapButton: View {
+    let icon: String
+    var tint: Color = PP.text
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 40, height: 40)
+                .background(PP.cardHi)
+                .clipShape(Circle())
+        }
+        .buttonStyle(PressableStyle())
     }
 }
 
@@ -347,9 +369,10 @@ struct TurnCard: View {
     }
 }
 
-/// Varış saati, kalan süre/mesafe, bitir
-struct TripBar: View {
+/// Varış saati, kalan süre/mesafe, harita düğmeleri, bitir
+struct TripBar<Buttons: View>: View {
     @EnvironmentObject var nav: NavigationEngine
+    @ViewBuilder var buttons: () -> Buttons
 
     var body: some View {
         HStack(spacing: 0) {
@@ -358,21 +381,23 @@ struct TripBar: View {
             stat(TR.duration(nav.remainingTime), "kalan")
             divider
             stat(TR.distance(nav.remainingDistance), nav.transport == .walking ? "yürüyüş" : "mesafe")
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
+            HStack(spacing: 6) { buttons() }
             Button {
                 nav.end(announce: true)
             } label: {
                 Text("Bitir")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 18)
-                    .frame(height: 38)
+                    .padding(.horizontal, 16)
+                    .frame(height: 40)
                     .background(PP.red)
                     .clipShape(Capsule())
             }
             .buttonStyle(PressableStyle())
+            .padding(.leading, 8)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(PP.card)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -380,7 +405,7 @@ struct TripBar: View {
     }
 
     private var divider: some View {
-        Rectangle().fill(PP.line).frame(width: 0.5, height: 28).padding(.horizontal, 12)
+        Rectangle().fill(PP.line).frame(width: 0.5, height: 28).padding(.horizontal, 9)
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
@@ -389,6 +414,8 @@ struct TripBar: View {
                 .font(.system(size: 17, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(PP.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(label)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(PP.sub)

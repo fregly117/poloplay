@@ -41,6 +41,8 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
     @Published private(set) var remainingDistance: CLLocationDistance = 0
     @Published private(set) var remainingTime: TimeInterval = 0
     @Published private(set) var isCalculating = false
+    /// Rotanın araçtan ileriye doğru yönü (derece, -1: bilinmiyor). Dururken kamerayı rotaya çevirmek için.
+    @Published private(set) var routeBearing: Double = -1
     @Published private(set) var routeRevision = 0
 
     // Kayıtlı yerler
@@ -210,6 +212,7 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
     }
 
     func end(announce: Bool = false) {
+        routeBearing = -1
         route = nil
         destination = nil
         points = []
@@ -308,6 +311,7 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
         while leg < legEndIndex.count - 1 && cumulative[legEndIndex[leg]] - p.along < 1 { leg += 1 }
 
         if leg != legIndex { legIndex = leg }
+        routeBearing = bearingAhead(fromSegment: p.segment, along: p.along)
         let endIdx = legEndIndex[min(leg, legEndIndex.count - 1)]
         distanceToManeuver = max(0, cumulative[endIdx] - p.along)
 
@@ -373,6 +377,21 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
         if result.2 > 80 { result = scan(0, n - 1) }
         lastSegment = result.0
         return (result.0, result.1, result.2)
+    }
+
+    /// İzdüşüm noktasından ~40 m ilerideki rota noktasına olan yön
+    private func bearingAhead(fromSegment seg: Int, along: Double) -> Double {
+        guard seg < points.count - 1 else { return -1 }
+        let startPoint = points[seg]
+        var j = seg + 1
+        while j < points.count - 1 && cumulative[j] - along < 40 { j += 1 }
+        let a = startPoint.coordinate, b = points[j].coordinate
+        let lat1 = a.latitude * .pi / 180, lat2 = b.latitude * .pi / 180
+        let dLon = (b.longitude - a.longitude) * .pi / 180
+        let y = sin(dLon) * cos(lat2)
+        let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
+        let deg = atan2(y, x) * 180 / .pi
+        return deg < 0 ? deg + 360 : deg
     }
 
     // MARK: Yardımcılar

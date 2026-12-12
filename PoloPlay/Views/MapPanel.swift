@@ -23,6 +23,7 @@ struct MapPanel: View {
         .onReceive(location.$location.compactMap { $0 }) { loc in
             followCamera(loc)
         }
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in autoReturn() }
         .onChange(of: nav.routeRevision) { _, _ in recenter() }
         .onChange(of: nav.isNavigating) { _, _ in recenter() }
     }
@@ -76,30 +77,44 @@ struct MapPanel: View {
         lastInteraction = Date()
     }
 
-    private func followCamera(_ loc: CLLocation) {
-        // Sürerken haritayı kaydırdıysan 10 sn sonra araca geri döner
-        if !following && location.speedKmh > 8 && Date().timeIntervalSince(lastInteraction) > 10 {
+    /// Haritayı elle gezdikten sonra araca dönüş (Tesla gibi):
+    /// navigasyonda 6 sn, normalde sürerken 10 sn dokunulmazsa.
+    private func autoReturn() {
+        guard !following, let loc = location.location else { return }
+        let idle = Date().timeIntervalSince(lastInteraction)
+        if (nav.isNavigating && idle > 6) || (!nav.isNavigating && location.speedKmh > 8 && idle > 10) {
             following = true
+            followCamera(loc)
         }
+    }
+
+    private func followCamera(_ loc: CLLocation) {
         guard following else { return }
         let navigating = nav.isNavigating
         let speed = location.speedKmh
         let moving = location.course >= 0 && speed > 5
-        let heading = moving ? location.course : 0
-        let distance: Double
+
         if navigating {
-            distance = speed > 90 ? 1600 : (speed > 50 ? 1000 : 650)
+            // Yön: giderken araç yönü, dururken rotanın yönü → gideceğin yol hep yukarıda
+            let heading = moving ? location.course : (nav.routeBearing >= 0 ? nav.routeBearing : max(location.course, 0))
+            // Yakınlık: hıza göre; dönüşe yaklaşırken yakınlaşır
+            var distance: Double
+            switch speed {
+            case ..<30: distance = 420
+            case ..<60: distance = 600
+            case ..<90: distance = 850
+            default: distance = 1200
+            }
+            if nav.distanceToManeuver < 250 { distance = min(distance, 380) }
+            // Araç ekranın alt üçte birinde: kamera aracın önüne bakar
+            let center = Self.offset(loc.coordinate, meters: distance * 0.3, bearing: heading)
+            let camera = MapCamera(centerCoordinate: center, distance: distance, heading: heading, pitch: 60)
+            withAnimation(.linear(duration: 0.9)) { position = .camera(camera) }
         } else {
-            distance = 1800
-        }
-        // Kamera, konumun biraz önüne bakar; araç ekranın alt kısmında kalır
-        let ahead = navigating && moving ? distance * 0.22 : 0
-        let center = Self.offset(loc.coordinate, meters: ahead, bearing: heading)
-        let camera = MapCamera(centerCoordinate: center, distance: distance,
-                               heading: (navigating || moving) ? heading : 0,
-                               pitch: navigating ? 55 : 0)
-        withAnimation(.linear(duration: 0.9)) {
-            position = .camera(camera)
+            let heading = moving ? location.course : 0
+            let camera = MapCamera(centerCoordinate: loc.coordinate, distance: 1800,
+                                   heading: moving ? heading : 0, pitch: 0)
+            withAnimation(.linear(duration: 0.9)) { position = .camera(camera) }
         }
     }
 

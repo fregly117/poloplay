@@ -71,9 +71,15 @@ enum MediaKeys {
 
 /// Seçili kaynağa göre tek bir müzik arayüzü sunar (mini oynatıcı, panel, sesli komut bunu kullanır).
 final class MediaHub: ObservableObject {
+    /// YouTube Music aramasında sonuca dokunmak gerekiyorsa Müzik paneli açılır
+    static let showMusicPanel = Notification.Name("PoloPlay.showMusicPanel")
+
     @Published var source: MediaSource {
         didSet {
             UserDefaults.standard.set(source.rawValue, forKey: "media.source")
+            if oldValue == .youtubeMusic && source != .youtubeMusic && yt.isPlaying { yt.pause() }
+            if source == .youtubeMusic { yt.start() }
+            AudioRouter.shared.ownPlaybackActive = source == .youtubeMusic
             updateActivity()
         }
     }
@@ -82,6 +88,10 @@ final class MediaHub: ObservableObject {
 
     let apple: MusicController
     let spotify: SpotifyService
+    /// Deneysel doğrudan kontrol + başka uygulama sesi algılama ("Diğer" kaynak için)
+    let remote = MediaRemoteBridge.shared
+    /// Uygulama içi YouTube Music
+    let yt = YTMusicPlayer.shared
 
     var foreground = true { didSet { updateActivity() } }
 
@@ -93,6 +103,44 @@ final class MediaHub: ObservableObject {
         source = MediaSource(rawValue: UserDefaults.standard.string(forKey: "media.source") ?? "") ?? .appleMusic
         apple.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         spotify.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        remote.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        yt.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        if source == .youtubeMusic {
+            AudioRouter.shared.ownPlaybackActive = true
+            yt.start()
+        }
+        // Uygulama içi YouTube Music çalmaya başlarsa kaynak YouTube Music olur
+        yt.$isPlaying
+            .removeDuplicates()
+            .filter { $0 }
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    guard let self, self.source != .youtubeMusic else { return }
+                    self.source = .youtubeMusic
+                }
+            }
+            .store(in: &bag)
+        // Arkada başka bir uygulama (YouTube Music) çalmaya başlarsa ve Apple Music çalmıyorsa
+        // kaynak kendiliğinden YouTube Music olur (yedek plan: şarkı adı gelmese de durum doğru görünür)
+        remote.$otherAudioPlaying
+            .removeDuplicates()
+            .sink { [weak self] playing in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    if self.source == .other {
+                        self.localPlaying = playing
+                    }
+                    guard playing else { return }
+                    // başka bir uygulama çalıyorsa (ör. YouTube Music uygulaması) kaynak "Diğer" olur
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                        guard let self, self.remote.otherAudioPlaying, !self.apple.isPlaying,
+                              !self.yt.isPlaying, self.source == .appleMusic else { return }
+                        self.source = .other
+                        self.localPlaying = true
+                    }
+                }
+            }
+            .store(in: &bag)
         // Apple Music çalmaya başlarsa kaynak kendiliğinden Apple Music olur
         apple.$isPlaying
             .removeDuplicates()
@@ -113,13 +161,25 @@ final class MediaHub: ObservableObject {
 
     // MARK: Durum
 
-    var hasNowPlaying: Bool { source == .appleMusic || source == .spotify }
+    /// YouTube Music / diğer: MediaRemote deneyi tuttuysa şarkı bilgisi gösterilir
+    private var remoteInfo: Bool { source == .other && remote.hasTrack }
+
+    var hasNowPlaying: Bool { source == .appleMusic || source == .spotify || source == .youtubeMusic || remoteInfo }
+
+    /// Doğrudan kontrol mü, Kısayollar mı (Müzik panelinde gösterilir)
+    var controlModeText: String {
+        if source == .youtubeMusic { return "PoloPlay içinde çalıyor · tam kontrol" }
+        if remote.canControl { return "Doğrudan kontrol açık" }
+        if remote.commandsBlocked { return "iOS doğrudan kontrolü engelledi · Kısayollar kullanılıyor" }
+        return remote.otherAudioPlaying ? "Çalıyor · Kısayollarla kontrol" : "Kısayollarla kontrol"
+    }
 
     var hasTrack: Bool {
         switch source {
         case .appleMusic: return apple.hasTrack
         case .spotify: return spotify.hasTrack
-        default: return false
+        case .youtubeMusic: return yt.hasTrack
+        case .other: return remote.hasTrack
         }
     }
 
@@ -127,8 +187,8 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: return apple.hasTrack ? apple.title : "Müzik çalmıyor"
         case .spotify: return spotify.hasTrack ? spotify.title : "Spotify"
-        case .youtubeMusic: return "YouTube Music"
-        case .other: return "Medya"
+        case .youtubeMusic: return yt.title ?? "YouTube Music"
+        case .other: return remoteInfo ? (remote.title ?? "Medya") : "Medya"
         }
     }
 
@@ -140,8 +200,12 @@ final class MediaHub: ObservableObject {
         case .spotify:
             if spotify.hasTrack { return spotify.artist }
             return spotify.isConnected ? "Spotify'da bir şey çal" : "Ayarlardan Spotify'ı bağla"
-        case .youtubeMusic, .other:
-            return "Kısayollarla kontrol"
+        case .youtubeMusic:
+            if let a = yt.artist, yt.hasTrack { return a }
+            return yt.started ? "Müzik sayfasından bir şarkı seç" : "Müzik sayfasında giriş yap"
+        case .other:
+            if remoteInfo, let a = remote.artist, !a.isEmpty { return a }
+            return remote.otherAudioPlaying ? "Çalıyor" : "Kısayollarla kontrol"
         }
     }
 
@@ -149,7 +213,8 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: return apple.artwork
         case .spotify: return spotify.artwork
-        default: return nil
+        case .youtubeMusic: return yt.artwork
+        default: return remoteInfo ? remote.artwork : nil
         }
     }
 
@@ -157,7 +222,8 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: return apple.isPlaying
         case .spotify: return spotify.isPlaying
-        default: return localPlaying
+        case .youtubeMusic: return yt.isPlaying
+        default: return remoteInfo ? remote.isPlaying : (localPlaying || remote.otherAudioPlaying)
         }
     }
 
@@ -165,7 +231,8 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: return apple.position
         case .spotify: return spotify.position
-        default: return 0
+        case .youtubeMusic: return yt.position
+        default: return remoteInfo ? remote.position : 0
         }
     }
 
@@ -173,7 +240,8 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: return apple.duration
         case .spotify: return spotify.duration
-        default: return 0
+        case .youtubeMusic: return yt.duration
+        default: return remoteInfo ? remote.duration : 0
         }
     }
 
@@ -181,6 +249,7 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: return apple.hasTrack
         case .spotify: return spotify.hasTrack && !spotify.premiumRequired
+        case .youtubeMusic: return yt.hasTrack && yt.duration > 0
         default: return false
         }
     }
@@ -199,8 +268,9 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: apple.togglePlay()
         case .spotify: spotify.togglePlay()
+        case .youtubeMusic: yt.togglePlay()
         default:
-            MediaKeys.send(.playPause)
+            remote.send(.togglePlayPause) { MediaKeys.send(.playPause) }
             localPlaying.toggle()
         }
     }
@@ -209,8 +279,15 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: apple.play()
         case .spotify: spotify.play()
+        case .youtubeMusic: yt.play()
         default:
-            if !localPlaying { MediaKeys.send(.playPause); localPlaying = true }
+            if remote.canControl {
+                remote.send(.play) { MediaKeys.send(.playPause) }
+                localPlaying = true
+            } else if !isPlaying {
+                MediaKeys.send(.playPause)
+                localPlaying = true
+            }
         }
     }
 
@@ -218,8 +295,13 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: apple.pause()
         case .spotify: spotify.pause()
+        case .youtubeMusic: yt.pause()
         default:
-            MediaKeys.send(.playPause)
+            if remote.canControl {
+                remote.send(.pause) { MediaKeys.send(.playPause) }
+            } else if isPlaying {
+                MediaKeys.send(.playPause)
+            }
             localPlaying = false
         }
     }
@@ -228,7 +310,8 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: apple.next()
         case .spotify: spotify.next()
-        default: MediaKeys.send(.next)
+        case .youtubeMusic: yt.next()
+        default: remote.send(.nextTrack) { MediaKeys.send(.next) }
         }
     }
 
@@ -236,7 +319,8 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: apple.previous()
         case .spotify: spotify.previous()
-        default: MediaKeys.send(.previous)
+        case .youtubeMusic: yt.previous()
+        default: remote.send(.previousTrack) { MediaKeys.send(.previous) }
         }
     }
 
@@ -244,6 +328,7 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: apple.seek(to: seconds)
         case .spotify: spotify.seek(to: seconds)
+        case .youtubeMusic: yt.seek(to: seconds)
         default: break
         }
     }
@@ -276,10 +361,14 @@ final class MediaHub: ObservableObject {
                 done(name ?? "Spotify'da \(term) aranıyor")
             }
         case .youtubeMusic:
-            var comps = URLComponents(string: "https://music.youtube.com/search")
-            comps?.queryItems = [URLQueryItem(name: "q", value: term)]
-            if let url = comps?.url { UIApplication.shared.open(url) }
-            done("YouTube Music'te \(term) aranıyor")
+            yt.search(term) { played in
+                if played {
+                    done("YouTube Music: \(term)")
+                } else {
+                    NotificationCenter.default.post(name: MediaHub.showMusicPanel, object: nil)
+                    done("YouTube Music'te \(term) arandı · sonuca dokun")
+                }
+            }
         case .other:
             done(nil)
         }

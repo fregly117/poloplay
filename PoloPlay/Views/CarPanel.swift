@@ -274,8 +274,7 @@ struct MiniPlayer: View {
     }
 
     private var playIcon: String {
-        if !music.hasNowPlaying { return "playpause.fill" }
-        return music.isPlaying ? "pause.fill" : "play.fill"
+        music.isPlaying ? "pause.fill" : "play.fill"
     }
 
     private func controlIcon(_ name: String, _ size: CGFloat) -> some View {

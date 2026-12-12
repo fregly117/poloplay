@@ -21,10 +21,52 @@ struct MusicPanel: View {
                 switch media.source {
                 case .appleMusic: AppleLibraryView()
                 case .spotify: SpotifyLibraryView()
-                case .youtubeMusic, .other: BridgeInfoView()
+                case .youtubeMusic: YTMusicPane()
+                case .other: BridgeInfoView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+/// Uygulama içi YouTube Music sayfası: giriş, arama, listeler. Seçilen şarkı PoloPlay'de çalar.
+struct YTMusicPane: View {
+    @ObservedObject private var yt = YTMusicPlayer.shared
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Button { yt.goBack() } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(PP.text)
+                        .frame(width: 44, height: 40)
+                        .background(PP.cardHi, in: Capsule())
+                }
+                Button { yt.goHome() } label: {
+                    Image(systemName: "house.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(PP.text)
+                        .frame(width: 44, height: 40)
+                        .background(PP.cardHi, in: Capsule())
+                }
+                Text("YouTube Music")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(PP.sub)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if yt.isLoading {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .buttonStyle(PressableStyle())
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+
+            YTMusicWebContainer()
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding([.horizontal, .bottom], 8)
         }
     }
 }
@@ -112,7 +154,7 @@ struct NowPlayingView: View {
 
             HStack(spacing: 0) {
                 small(media.shuffleOn ? "shuffle.circle.fill" : "shuffle", active: media.shuffleOn,
-                      enabled: media.hasNowPlaying) { media.toggleShuffle() }
+                      enabled: media.source == .appleMusic || media.source == .spotify) { media.toggleShuffle() }
                 Spacer(minLength: 0)
                 big("backward.fill", 20) { media.previous() }
                 Spacer(minLength: 0)
@@ -130,8 +172,7 @@ struct NowPlayingView: View {
     private var openTitle: String { "\(media.source.title) aç" }
 
     private var playIcon: String {
-        if !media.hasNowPlaying { return "playpause.fill" }
-        return media.isPlaying ? "pause.fill" : "play.fill"
+        media.isPlaying ? "pause.fill" : "play.fill"
     }
 
     private var repeatActive: Bool {
@@ -390,6 +431,11 @@ struct BridgeInfoView: View {
                 Text("iOS, başka uygulamaların çalan şarkısını paylaşmıyor. Oynat/duraklat ve ileri/geri, iOS Kısayollar üzerinden hangi uygulama çalıyorsa onu kontrol eder. Sesli komutta “… çal” dersen \(searchNote).")
                     .font(.system(size: 12))
                     .foregroundStyle(PP.sub)
+                    .fixedSize(horizontal: false, vertical: true)
+                Label(media.controlModeText,
+                      systemImage: media.remote.canControl ? "checkmark.circle.fill" : "info.circle")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(media.remote.canControl ? PP.green : PP.sub)
                     .fixedSize(horizontal: false, vertical: true)
                 ShortcutSetupSteps()
             }

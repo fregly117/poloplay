@@ -389,6 +389,8 @@ struct TripBar<Buttons: View>: View {
                 Text("Bitir")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 16)
                     .frame(height: 40)
                     .background(PP.red)

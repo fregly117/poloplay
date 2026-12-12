@@ -384,7 +384,7 @@ struct BridgeInfoView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Label("\(media.source.title) kontrolü", systemImage: "command")
+                Label(media.source == .other ? "Diğer uygulamalar" : "\(media.source.title) kontrolü", systemImage: "command")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(PP.text)
                 Text("iOS, başka uygulamaların çalan şarkısını paylaşmıyor. Oynat/duraklat ve ileri/geri, iOS Kısayollar üzerinden hangi uygulama çalıyorsa onu kontrol eder. Sesli komutta “… çal” dersen \(searchNote).")

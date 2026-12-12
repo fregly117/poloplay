@@ -12,18 +12,13 @@ struct MapPanel: View {
 
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var following = true
+    @State private var cameraHeading: Double = 0
 
     var body: some View {
         ZStack {
             mapView
             overlays
-            if model.showSearch {
-                SearchOverlay()
-                    .transition(.opacity)
-                    .zIndex(5)
-            }
         }
-        .animation(.easeInOut(duration: 0.2), value: model.showSearch)
         .animation(.easeInOut(duration: 0.25), value: nav.isNavigating)
         .onReceive(location.$location.compactMap { $0 }) { loc in
             followCamera(loc)
@@ -44,7 +39,13 @@ struct MapPanel: View {
 
     private var mapView: some View {
         Map(position: $position) {
-            UserAnnotation()
+            if let loc = location.location {
+                Annotation("", coordinate: loc.coordinate, anchor: .center) {
+                    NavArrow(rotation: (location.course >= 0 ? location.course : 0) - cameraHeading,
+                             moving: location.course >= 0)
+                }
+                .annotationTitles(.hidden)
+            }
             if let route = nav.route {
                 MapPolyline(route)
                     .stroke(PP.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
@@ -60,6 +61,9 @@ struct MapPanel: View {
             }
         }
         .mapStyle(mapStyle)
+        .onMapCameraChange(frequency: .continuous) { context in
+            cameraHeading = context.camera.heading
+        }
         .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in following = false })
         .simultaneousGesture(MagnifyGesture().onChanged { _ in following = false })
         .ignoresSafeArea(.container, edges: .trailing)
@@ -159,6 +163,29 @@ struct MapPanel: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+    }
+}
+
+/// Tesla tarzı konum oku
+struct NavArrow: View {
+    let rotation: Double
+    let moving: Bool
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(PP.accent.opacity(0.18))
+                .frame(width: 46, height: 46)
+            Circle()
+                .fill(.white)
+                .frame(width: 30, height: 30)
+                .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+            Image(systemName: moving ? "location.north.fill" : "circle.fill")
+                .font(.system(size: moving ? 15 : 10, weight: .bold))
+                .foregroundStyle(PP.accent)
+                .rotationEffect(.degrees(moving ? rotation : 0))
+        }
+        .animation(.easeOut(duration: 0.5), value: rotation)
     }
 }
 

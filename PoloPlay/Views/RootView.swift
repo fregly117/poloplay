@@ -31,7 +31,15 @@ struct RootView: View {
                     .frame(height: dockHeight)
             }
         }
+        .ignoresSafeArea(.keyboard)
         .background(PP.bg.ignoresSafeArea())
+        .overlay {
+            if model.showSearch {
+                SearchOverlay()
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: model.showSearch)
         .overlay {
             if voice.isPresented {
                 VoiceOverlay()

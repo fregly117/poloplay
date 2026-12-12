@@ -42,14 +42,19 @@ struct SpeedHeader: View {
             }
             Spacer()
             if nav.isNavigating {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(TR.time(nav.arrivalDate))
-                        .font(.system(size: 18, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(PP.text)
-                    Text("Varış")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(PP.sub)
+                HStack(spacing: 8) {
+                    Image(systemName: nav.maneuverSymbol)
+                        .font(.system(size: 28, weight: .bold))
+                        .foregroundStyle(PP.accent)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(TR.distance(nav.distanceToManeuver))
+                            .font(.system(size: 20, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(PP.text)
+                        Text("Varış \(TR.time(nav.arrivalDate))")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(PP.sub)
+                    }
                 }
             } else if !location.isAuthorized && location.authorization != .notDetermined {
                 Button {
@@ -83,7 +88,7 @@ struct DrivingScene: View {
     var body: some View {
         GeometryReader { geo in
             let h = geo.size.height
-            let carH = h * 0.86
+            let carH = min(h * 1.02, geo.size.width * 0.62 * (1300.0 / 640.0))
             let carW = carH * (640.0 / 1300.0)
             ZStack {
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: speed < 1)) { timeline in
@@ -109,7 +114,7 @@ struct DrivingScene: View {
                     .shadow(color: .black.opacity(scheme == .dark ? 0.6 : 0.25), radius: 14, x: 0, y: 8)
             }
             .frame(width: geo.size.width, height: h)
-            .rotation3DEffect(.degrees(24), axis: (x: 1, y: 0, z: 0), anchor: .center, perspective: 0.45)
+            .rotation3DEffect(.degrees(14), axis: (x: 1, y: 0, z: 0), anchor: .center, perspective: 0.4)
         }
     }
 }
@@ -177,6 +182,7 @@ struct MiniPlayer: View {
                         .lineLimit(1)
                     Text(music.subtitle)
                         .font(.system(size: 12))
+                        .minimumScaleFactor(0.85)
                         .foregroundStyle(PP.sub)
                         .lineLimit(1)
                 }
@@ -197,7 +203,7 @@ struct MiniPlayer: View {
                 Spacer()
                 Button { music.next() } label: { controlIcon("forward.fill", 17) }
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 6)
             .buttonStyle(PressableStyle())
         }
         .padding(10)
@@ -213,7 +219,7 @@ struct MiniPlayer: View {
         Image(systemName: name)
             .font(.system(size: size, weight: .semibold))
             .foregroundStyle(PP.text)
-            .frame(width: 40, height: 30)
+            .frame(width: 58, height: 40)
             .contentShape(Rectangle())
     }
 }

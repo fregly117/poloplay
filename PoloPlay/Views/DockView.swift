@@ -55,16 +55,16 @@ struct AppIconButton: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
                     .background(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
-                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 Circle()
                     .fill(active ? PP.text : Color.clear)
                     .frame(width: 4, height: 4)
             }
-            .padding(.top, 6)
+            .padding(.top, 4)
         }
         .buttonStyle(PressableStyle())
     }

@@ -93,6 +93,17 @@ final class MediaHub: ObservableObject {
         source = MediaSource(rawValue: UserDefaults.standard.string(forKey: "media.source") ?? "") ?? .appleMusic
         apple.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         spotify.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        // Apple Music çalmaya başlarsa kaynak kendiliğinden Apple Music olur
+        apple.$isPlaying
+            .removeDuplicates()
+            .filter { $0 }
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    guard let self, self.source != .appleMusic, self.apple.hasTrack else { return }
+                    self.source = .appleMusic
+                }
+            }
+            .store(in: &bag)
         updateActivity()
     }
 
@@ -117,7 +128,7 @@ final class MediaHub: ObservableObject {
         case .appleMusic: return apple.hasTrack ? apple.title : "Müzik çalmıyor"
         case .spotify: return spotify.hasTrack ? spotify.title : "Spotify"
         case .youtubeMusic: return "YouTube Music"
-        case .other: return "Medya kontrolü"
+        case .other: return "Medya"
         }
     }
 
@@ -130,7 +141,7 @@ final class MediaHub: ObservableObject {
             if spotify.hasTrack { return spotify.artist }
             return spotify.isConnected ? "Spotify'da bir şey çal" : "Ayarlardan Spotify'ı bağla"
         case .youtubeMusic, .other:
-            return "Çalan uygulamayı kontrol eder"
+            return "Kısayollarla kontrol"
         }
     }
 

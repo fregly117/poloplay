@@ -92,14 +92,16 @@ struct MessagesPanel: View {
                     Avatar(name: c.name, imageData: c.thumbnail, size: 34)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(c.name).font(.system(size: 15, weight: .bold)).foregroundStyle(PP.text).lineLimit(1)
+                            .truncationMode(.tail)
                         Text(c.primaryPhone?.number ?? "").font(.system(size: 12)).foregroundStyle(PP.sub)
                     }
                 } else {
                     Image(systemName: "person.crop.circle")
                         .font(.system(size: 30))
                         .foregroundStyle(PP.sub)
-                    Text("Soldan bir kişi seç")
+                    Text("Kişi seç")
                         .font(.system(size: 15, weight: .medium))
+                        .lineLimit(1)
                         .foregroundStyle(PP.sub)
                 }
                 Spacer(minLength: 0)
@@ -108,6 +110,8 @@ struct MessagesPanel: View {
                 } label: {
                     Label("Sesle yaz", systemImage: "mic.fill")
                         .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize()
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
                         .frame(height: 34)

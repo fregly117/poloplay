@@ -1,0 +1,62 @@
+name: PoloPlay
+options:
+  bundleIdPrefix: com.klennys
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  PoloPlay:
+    type: application
+    platform: iOS
+    sources:
+      - path: PoloPlay
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.klennys.poloplay
+        PRODUCT_NAME: PoloPlay
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_BITCODE: NO
+    info:
+      path: PoloPlay/Info.plist
+      properties:
+        CFBundleDisplayName: PoloPlay
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        # Araç tutucuda yatay kullanım
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIRequiresFullScreen: true
+        # poloplay:// — Spotify girişi dönüşü ve Kısayollar'dan geri dönüş
+        CFBundleURLTypes:
+          - CFBundleURLName: com.klennys.poloplay
+            CFBundleURLSchemes:
+              - poloplay
+        LSApplicationQueriesSchemes:
+          - spotify
+          - youtubemusic
+          - music
+          - shortcuts
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: true
+        # Uygulama arka plandayken navigasyon ve sesli yönlendirme sürsün
+        UIBackgroundModes:
+          - audio
+          - location
+        NSLocationWhenInUseUsageDescription: "PoloPlay; hız göstergesi, harita ve adım adım navigasyon için konumunu kullanır."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "PoloPlay, ekran kapalıyken de navigasyonun sürmesi için konumunu kullanır."
+        NSMicrophoneUsageDescription: "PoloPlay, sesli komutlar için iPhone mikrofonunu kullanır (“Annemi ara”, “Kadıköy'e git”)."
+        NSSpeechRecognitionUsageDescription: "PoloPlay, sesli komutlarını ve dikte ettiğin mesajları yazıya çevirir."
+        NSContactsUsageDescription: "PoloPlay, arama ve mesaj göndermek için rehberindeki kişileri gösterir."
+        NSAppleMusicUsageDescription: "PoloPlay, Apple Music kitaplığını çalmak ve çalan şarkıyı göstermek için erişim ister."

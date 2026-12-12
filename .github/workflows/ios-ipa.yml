@@ -1,0 +1,51 @@
+name: PoloPlay iOS (.ipa)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode projesini oluştur
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Derle (imzasız)
+        run: |
+          set -o pipefail
+          xcodebuild -project PoloPlay.xcodeproj -scheme PoloPlay -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/PoloPlay.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            | tee "$RUNNER_TEMP/build.log" | grep -E "error:|warning: .*PoloPlay|BUILD|ARCHIVE" || true
+          test -d "$RUNNER_TEMP/PoloPlay.xcarchive/Products/Applications/PoloPlay.app" || { grep -E "error:" "$RUNNER_TEMP/build.log"; exit 1; }
+
+      - name: .ipa paketle
+        run: |
+          APP="$RUNNER_TEMP/PoloPlay.xcarchive/Products/Applications/PoloPlay.app"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out && zip -qry PoloPlay.ipa Payload && ls -lh PoloPlay.ipa
+
+      - name: Artifact olarak yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: PoloPlay-ipa
+          path: out/PoloPlay.ipa
+
+      - name: Release olarak yayınla (doğrudan .ipa indirme linki)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: PoloPlay iOS — derleme ${{ github.run_number }}
+          files: out/PoloPlay.ipa

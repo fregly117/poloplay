@@ -1,0 +1,337 @@
+import SwiftUI
+import MapKit
+
+/// Harita: konum takibi, rota, dönüş kartı, varış çubuğu, arama.
+struct MapPanel: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var nav: NavigationEngine
+    @EnvironmentObject var location: LocationService
+    @AppStorage("map.satellite") private var satellite = false
+    @AppStorage("map.traffic") private var traffic = true
+    @AppStorage("voiceGuidance") private var voiceGuidance = true
+
+    @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
+    @State private var following = true
+
+    var body: some View {
+        ZStack {
+            mapView
+            overlays
+            if model.showSearch {
+                SearchOverlay()
+                    .transition(.opacity)
+                    .zIndex(5)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: model.showSearch)
+        .animation(.easeInOut(duration: 0.25), value: nav.isNavigating)
+        .onReceive(location.$location.compactMap { $0 }) { loc in
+            followCamera(loc)
+        }
+        .onChange(of: nav.routeRevision) { _, _ in
+            following = true
+            if let loc = location.location { followCamera(loc) }
+        }
+    }
+
+    // MARK: Harita
+
+    private var mapStyle: MapStyle {
+        satellite
+            ? .hybrid(elevation: .realistic, showsTraffic: traffic)
+            : .standard(elevation: .realistic, showsTraffic: traffic)
+    }
+
+    private var mapView: some View {
+        Map(position: $position) {
+            UserAnnotation()
+            if let route = nav.route {
+                MapPolyline(route)
+                    .stroke(PP.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+            }
+            if let dest = nav.destination {
+                Marker(dest.name ?? "Hedef", systemImage: "flag.checkered", coordinate: dest.placemark.coordinate)
+                    .tint(PP.red)
+            }
+            if let park = location.parking, !(nav.transport == .walking && nav.isNavigating) {
+                Annotation("Polo", coordinate: park.coordinate) {
+                    ParkPin()
+                }
+            }
+        }
+        .mapStyle(mapStyle)
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in following = false })
+        .simultaneousGesture(MagnifyGesture().onChanged { _ in following = false })
+        .ignoresSafeArea(.container, edges: .trailing)
+    }
+
+    private func followCamera(_ loc: CLLocation) {
+        guard following else { return }
+        let navigating = nav.isNavigating
+        let speed = location.speedKmh
+        let moving = location.course >= 0 && speed > 5
+        let heading = moving ? location.course : 0
+        let distance: Double
+        if navigating {
+            distance = speed > 90 ? 1600 : (speed > 50 ? 1000 : 650)
+        } else {
+            distance = 1800
+        }
+        // Kamera, konumun biraz önüne bakar; araç ekranın alt kısmında kalır
+        let ahead = navigating && moving ? distance * 0.22 : 0
+        let center = Self.offset(loc.coordinate, meters: ahead, bearing: heading)
+        let camera = MapCamera(centerCoordinate: center, distance: distance,
+                               heading: (navigating || moving) ? heading : 0,
+                               pitch: navigating ? 55 : 0)
+        withAnimation(.linear(duration: 0.9)) {
+            position = .camera(camera)
+        }
+    }
+
+    private static func offset(_ c: CLLocationCoordinate2D, meters: Double, bearing: Double) -> CLLocationCoordinate2D {
+        guard meters > 0 else { return c }
+        let rad = bearing * .pi / 180
+        let dLat = meters * cos(rad) / 111_320
+        let dLon = meters * sin(rad) / (111_320 * max(cos(c.latitude * .pi / 180), 0.01))
+        return CLLocationCoordinate2D(latitude: c.latitude + dLat, longitude: c.longitude + dLon)
+    }
+
+    private func showOverview() {
+        guard let route = nav.route else { return }
+        following = false
+        let r = route.polyline.boundingMapRect
+        let padded = r.insetBy(dx: -r.size.width * 0.25, dy: -r.size.height * 0.25)
+        withAnimation(.easeInOut(duration: 0.6)) {
+            position = .rect(padded)
+        }
+    }
+
+    private func recenter() {
+        following = true
+        if let loc = location.location { followCamera(loc) }
+    }
+
+    // MARK: Üst katman
+
+    private var overlays: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 10) {
+                if nav.isNavigating {
+                    TurnCard()
+                } else {
+                    SearchPill()
+                }
+                Spacer(minLength: 8)
+                StatusPill()
+            }
+            .padding(10)
+
+            Spacer(minLength: 0)
+
+            HStack(alignment: .bottom) {
+                Spacer()
+                VStack(spacing: 10) {
+                    if nav.isNavigating {
+                        RoundIconButton(icon: voiceGuidance ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                                        tint: voiceGuidance ? PP.text : PP.red) {
+                            voiceGuidance.toggle()
+                            if !voiceGuidance { AudioRouter.shared.stopSpeaking() }
+                        }
+                        RoundIconButton(icon: "point.topleft.down.curvedto.point.bottomright.up") { showOverview() }
+                    }
+                    RoundIconButton(icon: "square.3.layers.3d", tint: satellite ? PP.accent : PP.text) {
+                        satellite.toggle()
+                    }
+                    if !following {
+                        RoundIconButton(icon: "location.fill", tint: PP.accent) { recenter() }
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
+            .animation(.easeInOut(duration: 0.2), value: following)
+
+            if nav.isNavigating {
+                TripBar()
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+    }
+}
+
+struct ParkPin: View {
+    var body: some View {
+        Image(systemName: "car.fill")
+            .font(.system(size: 13, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 30, height: 30)
+            .background(PP.accent)
+            .clipShape(Circle())
+            .overlay(Circle().stroke(.white, lineWidth: 2))
+            .shadow(radius: 3)
+    }
+}
+
+/// "Nereye gidiyoruz?" düğmesi
+struct SearchPill: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var nav: NavigationEngine
+
+    var body: some View {
+        Button {
+            model.openSearch(.navigate)
+        } label: {
+            HStack(spacing: 8) {
+                if nav.isCalculating {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(PP.sub)
+                }
+                Text(nav.isCalculating ? "Rota hesaplanıyor…" : "Nereye gidiyoruz?")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(nav.isCalculating ? PP.text : PP.sub)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 42)
+            .frame(maxWidth: 260, alignment: .leading)
+            .background(PP.card)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .floatingShadow()
+        }
+        .buttonStyle(PressableStyle())
+    }
+}
+
+/// Saat + dış sıcaklık
+struct StatusPill: View {
+    @EnvironmentObject var weather: WeatherService
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            HStack(spacing: 10) {
+                Text(TR.time(context.date))
+                    .font(.system(size: 15, weight: .semibold))
+                    .monospacedDigit()
+                if let t = weather.temperature {
+                    HStack(spacing: 4) {
+                        Image(systemName: weather.symbol)
+                            .symbolRenderingMode(.multicolor)
+                            .font(.system(size: 13))
+                        Text("\(Int(t.rounded()))°")
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                }
+            }
+            .foregroundStyle(PP.text)
+            .padding(.horizontal, 12)
+            .frame(height: 34)
+            .background(PP.card)
+            .clipShape(Capsule())
+            .floatingShadow()
+        }
+    }
+}
+
+/// Bir sonraki dönüş
+struct TurnCard: View {
+    @EnvironmentObject var nav: NavigationEngine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Image(systemName: nav.maneuverSymbol)
+                    .font(.system(size: 30, weight: .bold))
+                    .foregroundStyle(PP.text)
+                    .frame(width: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(TR.distance(nav.distanceToManeuver))
+                        .font(.system(size: 22, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(PP.text)
+                    Text(nav.upcomingInstruction)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(PP.sub)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(12)
+
+            if let after = nav.afterInstruction {
+                Rectangle().fill(PP.line).frame(height: 0.5)
+                HStack(spacing: 8) {
+                    Text("Sonra")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(PP.sub)
+                    Image(systemName: NavigationEngine.symbol(for: after))
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(PP.text)
+                    Text(after)
+                        .font(.system(size: 12))
+                        .foregroundStyle(PP.sub)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: 300, alignment: .leading)
+        .background(PP.card)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .floatingShadow()
+    }
+}
+
+/// Varış saati, kalan süre/mesafe, bitir
+struct TripBar: View {
+    @EnvironmentObject var nav: NavigationEngine
+
+    var body: some View {
+        HStack(spacing: 0) {
+            stat(TR.time(nav.arrivalDate), "varış")
+            divider
+            stat(TR.duration(nav.remainingTime), "kalan")
+            divider
+            stat(TR.distance(nav.remainingDistance), nav.transport == .walking ? "yürüyüş" : "mesafe")
+            Spacer(minLength: 8)
+            Button {
+                nav.end(announce: true)
+            } label: {
+                Text("Bitir")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .frame(height: 38)
+                    .background(PP.red)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(PressableStyle())
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(PP.card)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .floatingShadow()
+    }
+
+    private var divider: some View {
+        Rectangle().fill(PP.line).frame(width: 0.5, height: 28).padding(.horizontal, 12)
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value)
+                .font(.system(size: 17, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(PP.text)
+            Text(label)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(PP.sub)
+        }
+    }
+}

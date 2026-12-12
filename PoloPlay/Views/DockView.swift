@@ -18,7 +18,7 @@ struct DockView: View {
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 16) {
+            HStack(spacing: 14) {
                 AppIconButton(icon: "phone.fill", colors: [Color(light: 0x5BE584, dark: 0x5BE584), PP.green],
                               active: model.panel == .phone) { model.toggle(.phone) }
                 AppIconButton(icon: media.source.icon, colors: media.source.colors,
@@ -104,33 +104,38 @@ struct VolumeControl: View {
     @EnvironmentObject var volume: VolumeController
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 8) {
             Button { volume.step(-0.0625) } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(PP.sub)
-                    .frame(width: 30, height: 44)
+                Image(systemName: "minus")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(PP.text)
+                    .frame(width: 48, height: 48)
+                    .background(PP.cardHi)
+                    .clipShape(Circle())
             }
             Button { volume.toggleMute() } label: {
-                VStack(spacing: 3) {
+                VStack(spacing: 4) {
                     Image(systemName: volume.symbol)
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(volume.volume < 0.01 ? PP.red : PP.text)
                         .frame(height: 22)
                     Capsule().fill(PP.line)
-                        .frame(width: 28, height: 3)
+                        .frame(width: 32, height: 4)
                         .overlay(alignment: .leading) {
                             Capsule().fill(PP.text)
-                                .frame(width: 28 * CGFloat(volume.volume), height: 3)
+                                .frame(width: 32 * CGFloat(volume.volume), height: 4)
                         }
                 }
-                .frame(width: 40, height: 44)
+                .frame(width: 46, height: 48)
+                .contentShape(Rectangle())
             }
             Button { volume.step(0.0625) } label: {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(PP.sub)
-                    .frame(width: 30, height: 44)
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(PP.text)
+                    .frame(width: 48, height: 48)
+                    .background(PP.cardHi)
+                    .clipShape(Circle())
             }
         }
         .buttonStyle(PressableStyle())

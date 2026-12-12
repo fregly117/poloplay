@@ -190,7 +190,7 @@ struct AppleLibraryView: View {
             VStack(spacing: 8) {
                 Picker("", selection: $tab) {
                     Text("Listeler").tag(0)
-                    Text("Son eklenen").tag(1)
+                    Text("Yeni").tag(1)
                     Text("Ara").tag(2)
                 }
                 .pickerStyle(.segmented)

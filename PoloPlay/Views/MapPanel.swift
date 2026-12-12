@@ -13,20 +13,18 @@ struct MapPanel: View {
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var following = true
     @State private var cameraHeading: Double = 0
+    @State private var lastInteraction = Date.distantPast
 
     var body: some View {
-        ZStack {
-            mapView
-            overlays
-        }
+        mapView
+            .overlay { overlays }
+            .clipped()
         .animation(.easeInOut(duration: 0.25), value: nav.isNavigating)
         .onReceive(location.$location.compactMap { $0 }) { loc in
             followCamera(loc)
         }
-        .onChange(of: nav.routeRevision) { _, _ in
-            following = true
-            if let loc = location.location { followCamera(loc) }
-        }
+        .onChange(of: nav.routeRevision) { _, _ in recenter() }
+        .onChange(of: nav.isNavigating) { _, _ in recenter() }
     }
 
     // MARK: Harita
@@ -64,12 +62,25 @@ struct MapPanel: View {
         .onMapCameraChange(frequency: .continuous) { context in
             cameraHeading = context.camera.heading
         }
-        .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in following = false })
-        .simultaneousGesture(MagnifyGesture().onChanged { _ in following = false })
+        .mapControls {
+            MapCompass().mapControlVisibility(.hidden)
+            MapPitchToggle().mapControlVisibility(.hidden)
+        }
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in userMovedMap() })
+        .simultaneousGesture(MagnifyGesture().onChanged { _ in userMovedMap() })
         .ignoresSafeArea(.container, edges: .trailing)
     }
 
+    private func userMovedMap() {
+        following = false
+        lastInteraction = Date()
+    }
+
     private func followCamera(_ loc: CLLocation) {
+        // Sürerken haritayı kaydırdıysan 10 sn sonra araca geri döner
+        if !following && location.speedKmh > 8 && Date().timeIntervalSince(lastInteraction) > 10 {
+            following = true
+        }
         guard following else { return }
         let navigating = nav.isNavigating
         let speed = location.speedKmh
@@ -134,7 +145,26 @@ struct MapPanel: View {
 
             HStack(alignment: .bottom) {
                 Spacer()
-                VStack(spacing: 10) {
+                mapButtons
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
+            .animation(.easeInOut(duration: 0.2), value: following)
+
+            if nav.isNavigating {
+                TripBar()
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+    }
+
+    /// Navigasyonda yan yana (yer kazanmak için), normalde alt alta
+    @ViewBuilder
+    private var mapButtons: some View {
+        let layout = nav.isNavigating ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 10))
+        layout {
                     if nav.isNavigating {
                         RoundIconButton(icon: voiceGuidance ? "speaker.wave.2.fill" : "speaker.slash.fill",
                                         tint: voiceGuidance ? PP.text : PP.red) {
@@ -150,18 +180,6 @@ struct MapPanel: View {
                         RoundIconButton(icon: "location.fill", tint: PP.accent) { recenter() }
                             .transition(.scale.combined(with: .opacity))
                     }
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 10)
-            .animation(.easeInOut(duration: 0.2), value: following)
-
-            if nav.isNavigating {
-                TripBar()
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 10)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
         }
     }
 }

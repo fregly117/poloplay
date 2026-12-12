@@ -33,15 +33,14 @@ struct MapPanel: View {
     private var mapStyle: MapStyle {
         satellite
             ? .hybrid(elevation: .realistic, showsTraffic: traffic)
-            : .standard(elevation: .realistic, showsTraffic: traffic)
+            : .standard(elevation: .realistic, emphasis: .muted, showsTraffic: traffic)
     }
 
     private var mapView: some View {
         Map(position: $position) {
             if let loc = location.location {
                 Annotation("", coordinate: loc.coordinate, anchor: .center) {
-                    NavArrow(rotation: (location.course >= 0 ? location.course : 0) - cameraHeading,
-                             moving: location.course >= 0)
+                    NavArrow(rotation: arrowHeading - cameraHeading)
                 }
                 .annotationTitles(.hidden)
             }
@@ -70,6 +69,13 @@ struct MapPanel: View {
         .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { _ in userMovedMap() })
         .simultaneousGesture(MagnifyGesture().onChanged { _ in userMovedMap() })
         .ignoresSafeArea(.container, edges: .trailing)
+    }
+
+    private var arrowHeading: Double {
+        let moving = location.course >= 0 && location.speedKmh > 5
+        if moving { return location.course }
+        if nav.isNavigating && nav.routeBearing >= 0 { return nav.routeBearing }
+        return max(location.course, 0)
     }
 
     private func userMovedMap() {
@@ -167,14 +173,27 @@ struct MapPanel: View {
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
                 TripBar {
-                    SmallMapButton(icon: voiceGuidance ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                                   tint: voiceGuidance ? PP.text : PP.red) {
-                        voiceGuidance.toggle()
-                        if !voiceGuidance { AudioRouter.shared.stopSpeaking() }
-                    }
-                    SmallMapButton(icon: "point.topleft.down.curvedto.point.bottomright.up") { showOverview() }
-                    SmallMapButton(icon: "square.3.layers.3d", tint: satellite ? PP.accent : PP.text) {
-                        satellite.toggle()
+                    Menu {
+                        Button {
+                            voiceGuidance.toggle()
+                            if !voiceGuidance { AudioRouter.shared.stopSpeaking() }
+                        } label: {
+                            Label(voiceGuidance ? "Sesli yönlendirmeyi kapat" : "Sesli yönlendirmeyi aç",
+                                  systemImage: voiceGuidance ? "speaker.slash" : "speaker.wave.2")
+                        }
+                        Button { showOverview() } label: {
+                            Label("Rotanın tamamını göster", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                        }
+                        Button { satellite.toggle() } label: {
+                            Label(satellite ? "Standart harita" : "Uydu görünümü", systemImage: "square.3.layers.3d")
+                        }
+                    } label: {
+                        Image(systemName: voiceGuidance ? "ellipsis" : "speaker.slash.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(voiceGuidance ? PP.text : PP.red)
+                            .frame(width: 44, height: 40)
+                            .background(PP.cardHi)
+                            .clipShape(Capsule())
                     }
                 }
                 .padding(.horizontal, 10)
@@ -202,26 +221,31 @@ struct MapPanel: View {
 
 }
 
-/// Tesla tarzı konum oku
+/// Tesla tarzı kırmızı konum oku (dururken de yönü gösterir)
 struct NavArrow: View {
     let rotation: Double
-    let moving: Bool
 
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(PP.accent.opacity(0.18))
-                .frame(width: 46, height: 46)
-            Circle()
-                .fill(.white)
-                .frame(width: 30, height: 30)
-                .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
-            Image(systemName: moving ? "location.north.fill" : "circle.fill")
-                .font(.system(size: moving ? 15 : 10, weight: .bold))
-                .foregroundStyle(PP.accent)
-                .rotationEffect(.degrees(moving ? rotation : 0))
-        }
-        .animation(.easeOut(duration: 0.5), value: rotation)
+        ChevronShape()
+            .fill(PP.red)
+            .overlay(ChevronShape().stroke(.white, lineWidth: 2))
+            .frame(width: 26, height: 30)
+            .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
+            .rotationEffect(.degrees(rotation))
+            .animation(.easeOut(duration: 0.5), value: rotation)
+    }
+}
+
+/// Alt kenarı içe kavisli üçgen (Tesla imleci)
+struct ChevronShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY - rect.height * 0.26))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
     }
 }
 

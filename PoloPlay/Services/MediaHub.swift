@@ -31,7 +31,7 @@ enum MediaSource: String, CaseIterable, Identifiable {
         case .appleMusic: return [Color(light: 0xFF5E7E, dark: 0xFF5E7E), PP.pink]
         case .spotify: return [Color(light: 0x3BE477, dark: 0x3BE477), Color(light: 0x1DB954, dark: 0x1DB954)]
         case .youtubeMusic: return [Color(light: 0xFF4E45, dark: 0xFF4E45), Color(light: 0xE00000, dark: 0xE00000)]
-        case .other: return [Color(light: 0x9A9DA4, dark: 0x8A8D94), Color(light: 0x5F626A, dark: 0x55585F)]
+        case .other: return [Color(light: 0x8A8D94, dark: 0xB4B7BE), Color(light: 0x6A6D74, dark: 0x9A9DA4)]
         }
     }
 

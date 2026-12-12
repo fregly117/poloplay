@@ -4,16 +4,29 @@ import SwiftUI
 struct CarPanel: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var location: LocationService
+    @EnvironmentObject var nav: NavigationEngine
+
+    /// -1 sol, 1 sağ, 0 düz
+    private var turnDirection: Int {
+        let s = nav.maneuverSymbol
+        if s.contains("left") { return -1 }
+        if s.contains("right") { return 1 }
+        return 0
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             SpeedHeader()
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
-            DrivingScene(speed: location.speedKmh)
+            DrivingScene(speed: location.speedKmh,
+                         navigating: nav.isNavigating,
+                         turn: turnDirection,
+                         turnProgress: max(0, min(1, 1 - nav.distanceToManeuver / 250)))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .onTapGesture { model.toggle(.car) }
+                .onLongPressGesture(minimumDuration: 0.6) { model.saveParkingManually() }
             MiniPlayer()
                 .padding(.horizontal, 10)
                 .padding(.bottom, 10)
@@ -96,19 +109,29 @@ struct SpeedHeader: View {
 /// Polo'yu şeritli bir yolun üzerinde, hafif perspektifle gösterir. Hız arttıkça şeritler akar.
 struct DrivingScene: View {
     let speed: Double
+    var navigating = false
+    var turn = 0
+    var turnProgress: Double = 0
     @State private var phase = PhaseBox()
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         GeometryReader { geo in
             let h = geo.size.height
-            let carH = min(h * 1.02, geo.size.width * 0.62 * (1300.0 / 640.0))
+            // navigasyonda araç biraz küçülüp aşağı iner, önünde rota görünür
+            let carH = min(h * 1.02, geo.size.width * 0.62 * (1300.0 / 640.0)) * (navigating ? 0.74 : 1)
+            let carY = navigating ? h * 0.13 : 0
             let carW = carH * (640.0 / 1300.0)
             ZStack {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: speed < 1)) { timeline in
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: speed < 1 && !navigating)) { timeline in
                     Canvas { ctx, size in
                         let offset = phase.advance(time: timeline.date.timeIntervalSinceReferenceDate, speed: speed)
                         RoadPainter.draw(in: &ctx, size: size, offset: offset, carWidth: carW, dark: scheme == .dark)
+                        if navigating {
+                            RoadPainter.drawRoute(in: &ctx, size: size, carWidth: carW, carHeight: carH,
+                                                  carCenterY: size.height / 2 + carY,
+                                                  turn: turn, progress: turnProgress)
+                        }
                     }
                 }
                 .mask(
@@ -125,6 +148,7 @@ struct DrivingScene: View {
                     .interpolation(.high)
                     .scaledToFit()
                     .frame(width: carW, height: carH)
+                    .offset(y: carY)
                     .shadow(color: .black.opacity(scheme == .dark ? 0.6 : 0.25), radius: 14, x: 0, y: 8)
             }
             .frame(width: geo.size.width, height: h)
@@ -150,6 +174,31 @@ final class PhaseBox {
 }
 
 enum RoadPainter {
+    /// Polo'nun önünden çıkan mavi rota çizgisi; dönüşe yaklaştıkça o yöne kıvrılır
+    static func drawRoute(in ctx: inout GraphicsContext, size: CGSize, carWidth: CGFloat, carHeight: CGFloat,
+                          carCenterY: CGFloat, turn: Int, progress: Double) {
+        let cx = size.width / 2
+        let carFront = carCenterY - carHeight * 0.45
+        let width = carWidth * 0.7
+        var path = Path()
+        path.move(to: CGPoint(x: cx, y: carCenterY))
+        if turn == 0 || progress <= 0 {
+            path.addLine(to: CGPoint(x: cx, y: -10))
+        } else {
+            let p = CGFloat(progress)
+            // dönüş noktası araca yaklaştıkça aşağı iner
+            let bendY = max(carFront - 8, carFront - (1 - p) * carFront * 0.9)
+            let dir = CGFloat(turn)
+            path.addLine(to: CGPoint(x: cx, y: bendY))
+            path.addQuadCurve(to: CGPoint(x: cx + dir * size.width * 0.75, y: bendY - carHeight * 0.35),
+                              control: CGPoint(x: cx, y: bendY - carHeight * 0.32))
+        }
+        let style = StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
+        ctx.stroke(path, with: .linearGradient(
+            Gradient(colors: [PP.accent.opacity(0.75), PP.accent.opacity(0.35)]),
+            startPoint: CGPoint(x: cx, y: carCenterY), endPoint: CGPoint(x: cx, y: 0)), style: style)
+    }
+
     static func draw(in ctx: inout GraphicsContext, size: CGSize, offset: CGFloat, carWidth: CGFloat, dark: Bool) {
         let cx = size.width / 2
         let lane = max(carWidth * 1.75, 60)

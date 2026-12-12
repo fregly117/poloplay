@@ -18,6 +18,8 @@ final class AudioRouter: NSObject, ObservableObject, AVSpeechSynthesizerDelegate
     private var isRecording = false
     /// true: kayıt sırasında diğer uygulamaların (Spotify, YouTube Music…) sesi kesilmez, kısılır.
     var duckOthersWhileRecording = false
+    /// AUX / kablo çıkarıldığında çağrılır (otomatik park kaydı için)
+    var onWiredDisconnected: (() -> Void)?
 
     private override init() {
         super.init()
@@ -43,7 +45,13 @@ final class AudioRouter: NSObject, ObservableObject, AVSpeechSynthesizerDelegate
     }
 
     @objc private func routeChanged(_ note: Notification) {
+        let info = note.userInfo
+        let reasonRaw = info?[AVAudioSessionRouteChangeReasonKey] as? UInt
+        let previous = info?[AVAudioSessionRouteChangePreviousRouteKey] as? AVAudioSessionRouteDescription
+        let wasWired = previous?.outputs.contains { [.headphones, .lineOut, .usbAudio].contains($0.portType) } ?? false
+        let unplugged = reasonRaw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue && wasWired
         DispatchQueue.main.async {
+            if unplugged { self.onWiredDisconnected?() }
             if self.isRecording { self.preferBuiltInMic() }
             self.refreshRoute()
         }

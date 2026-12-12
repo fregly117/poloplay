@@ -68,6 +68,9 @@ final class AppModel: ObservableObject {
             self?.nav.update(location: loc)
             self?.weather.update(for: loc)
         }
+        audio.onWiredDisconnected = { [weak self] in
+            self?.autoSaveParking()
+        }
         nav.onMessage = { [weak self] text in
             self?.showToast(text)
         }
@@ -121,6 +124,24 @@ final class AppModel: ObservableObject {
             comps.path = recipients.first ?? ""
             if !body.isEmpty { comps.queryItems = [URLQueryItem(name: "body", value: body)] }
             if let url = comps.url { UIApplication.shared.open(url) }
+        }
+    }
+
+    // MARK: Park
+
+    /// AUX çıkarıldığında, araç duruyorsa park yerini kaydeder
+    private func autoSaveParking() {
+        guard location.speedKmh < 5, location.saveParking() else { return }
+        showToast("AUX çıkarıldı · park yeri kaydedildi")
+    }
+
+    /// Polo'ya basılı tutunca
+    func saveParkingManually() {
+        if location.saveParking() {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            showToast("Park yeri kaydedildi")
+        } else {
+            showToast("Konum henüz alınamadı")
         }
     }
 

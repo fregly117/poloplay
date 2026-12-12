@@ -18,7 +18,7 @@ struct DockView: View {
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 14) {
+            HStack(spacing: 8) {
                 AppIconButton(icon: "phone.fill", colors: [Color(light: 0x5BE584, dark: 0x5BE584), PP.green],
                               active: model.panel == .phone) { model.toggle(.phone) }
                 AppIconButton(icon: media.source.icon, colors: media.source.colors,
@@ -28,7 +28,7 @@ struct DockView: View {
                               active: model.panel == .messages) { model.toggle(.messages) }
                 AppIconButton(icon: "location.north.fill", colors: [Color(light: 0x7EA2FF, dark: 0x7EA2FF), PP.accent],
                               active: model.showSearch) { model.openSearch(.navigate) }
-                AppIconButton(icon: "gearshape.fill", colors: [Color(light: 0xA1A4AB, dark: 0x8A8D94), Color(light: 0x6D7078, dark: 0x55585F)],
+                AppIconButton(icon: "gearshape.fill", colors: [PP.sub, PP.sub],
                               active: model.panel == .settings) { model.toggle(.settings) }
             }
 
@@ -53,18 +53,13 @@ struct AppIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                Circle()
-                    .fill(active ? PP.text : Color.clear)
-                    .frame(width: 4, height: 4)
-            }
-            .padding(.top, 4)
+            Image(systemName: icon)
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(colors.last ?? PP.text)
+                .frame(width: 54, height: 46)
+                .background(active ? PP.cardHi : Color.clear)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
     }

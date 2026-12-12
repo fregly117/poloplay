@@ -39,6 +39,14 @@ struct RootView: View {
                     .zIndex(10)
             }
         }
+        .overlay {
+            GeometryReader { g in
+                if g.size.height > g.size.width {
+                    RotateHint()
+                }
+            }
+            .ignoresSafeArea()
+        }
         .overlay(alignment: .top) {
             if let toast = model.toast {
                 ToastView(text: toast)
@@ -75,6 +83,28 @@ struct RootView: View {
                 model.audio.refreshRoute()
             }
         }
+    }
+}
+
+/// Dikey tutulduğunda gösterilir
+struct RotateHint: View {
+    var body: some View {
+        ZStack {
+            PP.bg
+            VStack(spacing: 16) {
+                Image(systemName: "rotate.right")
+                    .font(.system(size: 44, weight: .semibold))
+                    .foregroundStyle(PP.accent)
+                Text("Telefonu yatay çevir")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(PP.text)
+                Text("PoloPlay araç tutucuda yatay kullanılır.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(PP.sub)
+            }
+            .padding(30)
+        }
+        .ignoresSafeArea()
     }
 }
 

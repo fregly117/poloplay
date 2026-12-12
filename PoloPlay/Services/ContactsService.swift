@@ -55,6 +55,10 @@ final class ContactsService: ObservableObject {
         }
     }
 
+    func loadIfAuthorized() {
+        if hasAccess { load() }
+    }
+
     func requestAccess() {
         if hasAccess { load(); return }
         store.requestAccess(for: .contacts) { [weak self] _, _ in

@@ -33,6 +33,7 @@ struct MessagesPanel: View {
             composeArea
                 .frame(maxWidth: .infinity)
         }
+        .onAppear { if contacts.status == .notDetermined { contacts.requestAccess() } }
     }
 
     // MARK: Alıcı

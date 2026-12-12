@@ -84,7 +84,7 @@ final class AppModel: ObservableObject {
         audio.activateIdle()
         location.start()
         music.requestAccess()
-        contacts.requestAccess()
+        contacts.loadIfAuthorized()   // izin, Telefon / Mesajlar ilk açıldığında istenir
     }
 
     func toggle(_ p: Panel) {
@@ -217,7 +217,12 @@ final class AppModel: ObservableObject {
                     self?.contacts.call(phone.number, name: c.name)
                 }
             } else if !contacts.hasAccess {
-                respond("Rehber izni yok. Ayarlar'dan PoloPlay için Kişiler iznini açın.")
+                if contacts.status == .notDetermined {
+                    contacts.requestAccess()
+                    respond("Önce rehber iznini ver, sonra tekrar söyle.")
+                } else {
+                    respond("Rehber izni yok. Ayarlar'dan PoloPlay için Kişiler iznini açın.")
+                }
             } else {
                 let who = words.joined(separator: " ")
                 respond(who.isEmpty ? "Kimi arayayım?" : "Rehberde \(who) bulunamadı.")

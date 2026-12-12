@@ -18,6 +18,7 @@ struct PhonePanel: View {
             .padding(.top, 10)
 
             if !contacts.hasAccess && tab != 3 {
+                // (izin penceresi onAppear'da açılır)
                 EmptyHint(icon: "person.crop.circle.badge.exclamationmark",
                           text: "Kişilere erişim izni gerekli.",
                           actionTitle: contacts.status == .notDetermined ? "İzin ver" : "Ayarları aç") {
@@ -32,6 +33,7 @@ struct PhonePanel: View {
                 }
             }
         }
+        .onAppear { if contacts.status == .notDetermined { contacts.requestAccess() } }
     }
 }
 

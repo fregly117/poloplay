@@ -34,9 +34,12 @@ targets:
         UILaunchScreen:
           UIColorName: LaunchBackground
         # Araç tutucuda yatay kullanım
+        # Dikey de açık: iOS izin pencereleri (ör. Kişiler) yatayda sığmazsa telefon çevrilerek tamamlanabilsin.
+        # Uygulama dikeyde "telefonu yatay çevir" ekranı gösterir.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
         # poloplay:// — Spotify girişi dönüşü ve Kısayollar'dan geri dönüş
         CFBundleURLTypes:

@@ -46,8 +46,8 @@ struct SpeedHeader: View {
                 Text(nav.upcomingInstruction)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(PP.text.opacity(0.85))
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -119,8 +119,8 @@ struct DrivingScene: View {
         GeometryReader { geo in
             let h = geo.size.height
             // navigasyonda araç biraz küçülüp aşağı iner, önünde rota görünür
-            let carH = min(h * 1.02, geo.size.width * 0.62 * (1300.0 / 640.0)) * (navigating ? 0.74 : 1)
-            let carY = navigating ? h * 0.13 : 0
+            let carH = min(h * 1.02, geo.size.width * 0.62 * (1300.0 / 640.0)) * (navigating ? 0.86 : 1)
+            let carY = navigating ? h * 0.09 : 0
             let carW = carH * (640.0 / 1300.0)
             ZStack {
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: speed < 1 && !navigating)) { timeline in
@@ -179,7 +179,7 @@ enum RoadPainter {
                           carCenterY: CGFloat, turn: Int, progress: Double) {
         let cx = size.width / 2
         let carFront = carCenterY - carHeight * 0.45
-        let width = carWidth * 0.7
+        let width = carWidth * 0.95
         var path = Path()
         path.move(to: CGPoint(x: cx, y: carCenterY))
         if turn == 0 || progress <= 0 {

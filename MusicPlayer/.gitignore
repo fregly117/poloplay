@@ -1,0 +1,5 @@
+*.xcuserstate
+DerivedData/
+.build/
+*.ipa
+*.dSYM

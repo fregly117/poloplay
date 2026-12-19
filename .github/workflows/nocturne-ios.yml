@@ -1,0 +1,23 @@
+name: Nocturne iOS Build
+
+on:
+  push:
+    branches: [ "music-player" ]
+    paths:
+      - "MusicPlayer/**"
+      - ".github/workflows/nocturne-ios.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: MusicPlayer
+        run: xcodegen generate
+      - name: Build for iOS Simulator
+        working-directory: MusicPlayer
+        run: xcodebuild -project Nocturne.xcodeproj -scheme Nocturne -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build

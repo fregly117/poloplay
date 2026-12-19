@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090a0c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css"><title>NOCTURNE — Music</title></head>
+<body><main class="app">
+<header><div class="brand"><span class="mark">N</span><div><b>NOCTURNE</b><small>YOUR PRIVATE SOUNDSPACE</small></div></div><button id="addTop" class="round" aria-label="Müzik ekle">＋</button></header>
+<section class="greeting"><div class="eyebrow">PERSONAL AUDIO</div><h1>Sound.<br><em>Without limits.</em></h1><p>Kitaplığını oluştur. Ritmini yakala.</p></section>
+<section class="featured"><div class="feature-top"><span>NOW PLAYING</span><span class="live"><i></i> LOCAL PLAYER</span></div><div class="art"><div class="art-glow"></div><div class="vinyl"><div class="vinyl-core">N</div></div><div class="art-label">NOCTURNE<br><small>AFTER HOURS</small></div></div>
+<div class="track-line"><div class="track-info"><b id="trackTitle">Henüz müzik seçilmedi</b><span id="trackArtist">Kitaplığına parça ekle</span></div><button id="like" class="heart">♡</button></div>
+<div class="progress-wrap"><input id="seek" type="range" min="0" max="1000" value="0"><div class="times"><span id="elapsed">0:00</span><span id="duration">0:00</span></div></div>
+<div class="controls"><button id="shuffle" class="minor">⤨</button><button id="prev" class="skip">‹</button><button id="play" class="play">▶</button><button id="next" class="skip">›</button><button id="repeat" class="minor">↻</button></div></section>
+<section class="library-head"><div><div class="eyebrow">YOUR COLLECTION</div><h2>Kitaplığın</h2></div><button id="add" class="add-btn">＋ Parça ekle</button></section>
+<section id="empty" class="empty"><div class="empty-icon">♫</div><b>Henüz burada bir şey yok</b><span>Telefonundan ses dosyaları ekleyerek başla.</span></section><section id="tracks" class="tracks"></section>
+<footer><span>NOCTURNE</span><span>MADE FOR YOUR MOMENTS</span></footer>
+<input id="files" type="file" accept="audio/*" multiple hidden><audio id="audio" preload="metadata"></audio>
+</main><script src="./app.js"></script></body></html>

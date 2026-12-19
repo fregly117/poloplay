@@ -250,8 +250,7 @@ struct MainView: View {
                 Circle().fill(accent.opacity(0.15)).frame(width: 190).blur(radius: 1).offset(x: 190, y: -55)
                 VStack(alignment: .leading, spacing: 12) {
                     Text("YOUR SOUND. YOUR SPACE.").font(.system(size: 10, weight: .bold)).tracking(2.3).foregroundStyle(accent)
-                    Text("Müziğin
-hep yanında.").font(.system(size: 34, weight: .bold, design: .rounded)).lineSpacing(-2)
+                    Text("Müziğin\nhep yanında.").font(.system(size: 34, weight: .bold, design: .rounded)).lineSpacing(-2)
                     Text("İndir. Sakla. İnternetsiz dinle.").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.68))
                     Button { showingImporter = true } label: {
                         HStack(spacing: 8) { Image(systemName: "arrow.down.to.line").font(.system(size: 12, weight: .bold)); Text("MÜZİK EKLE").font(.system(size: 11, weight: .heavy)).tracking(1.2) }

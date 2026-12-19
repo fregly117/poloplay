@@ -15,13 +15,26 @@ $('ytSearchForm').addEventListener('submit',async e=>{
   const params=new URLSearchParams({part:'snippet',q:q+' music',type:'video',videoEmbeddable:'true',maxResults:'12',regionCode:'TR',key});
   const response=await fetch('https://www.googleapis.com/youtube/v3/search?'+params);
   const data=await response.json();if(!response.ok)throw new Error(data.error?.message||'YouTube araması başarısız.');
-  $('ytStatus').textContent=data.items?.length?data.items.length+' sonuç bulundu.':'Sonuç bulunamadı.';
-  for(const item of data.items||[]){
-   const id=item.id.videoId,sn=item.snippet,card=document.createElement('button');card.type='button';card.className='yt-result';
-   const img=document.createElement('img');img.src=sn.thumbnails?.medium?.url||sn.thumbnails?.default?.url||'';img.alt='';
+  const items=(data.items||[]).filter(item=>item.id?.kind==='youtube#video'&&item.id?.videoId);
+  // Bazı API yanıtlarında yalnızca videoId gelebilir; başlık ve küçük resimleri ayrıca tamamla.
+  const missing=items.filter(item=>!item.snippet).map(item=>item.id.videoId);
+  if(missing.length){
+   const detailParams=new URLSearchParams({part:'snippet',id:missing.join(','),key});
+   const detailResponse=await fetch('https://www.googleapis.com/youtube/v3/videos?'+detailParams);
+   const detailData=await detailResponse.json();
+   if(detailResponse.ok){
+    const byId=new Map((detailData.items||[]).map(video=>[video.id,video.snippet]));
+    items.forEach(item=>{if(!item.snippet)item.snippet=byId.get(item.id.videoId)});
+   }
+  }
+  $('ytStatus').textContent=items.length?items.length+' sonuç bulundu.':'Sonuç bulunamadı.';
+  for(const item of items){
+   const id=item.id.videoId,sn=item.snippet||{},videoTitle=sn.title||('YouTube video · '+id),card=document.createElement('button');
+   card.type='button';card.className='yt-result';
+   const img=document.createElement('img');img.src=sn.thumbnails?.medium?.url||sn.thumbnails?.default?.url||('https://i.ytimg.com/vi/'+encodeURIComponent(id)+'/hqdefault.jpg');img.alt='';
    const info=document.createElement('span'),title=document.createElement('b'),channel=document.createElement('small');
-   title.textContent=sn.title;channel.textContent=sn.channelTitle;info.append(title,channel);card.append(img,info);
-   card.onclick=()=>{const p=$('ytPlayer');p.hidden=false;p.innerHTML='';const heading=document.createElement('div');heading.className='yt-playing-title';heading.textContent=sn.title;const frame=document.createElement('iframe');frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?autoplay=1&playsinline=1&rel=0';frame.title='YouTube video player';frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';frame.allowFullscreen=true;p.append(heading,frame);p.scrollIntoView({behavior:'smooth',block:'nearest'});};
+   title.textContent=videoTitle;channel.textContent=sn.channelTitle||'YouTube';info.append(title,channel);card.append(img,info);
+   card.onclick=()=>{const p=$('ytPlayer');p.hidden=false;p.innerHTML='';const heading=document.createElement('div');heading.className='yt-playing-title';heading.textContent=videoTitle;const frame=document.createElement('iframe');frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?autoplay=1&playsinline=1&rel=0';frame.title=videoTitle;frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';frame.allowFullscreen=true;p.append(heading,frame);p.scrollIntoView({behavior:'smooth',block:'nearest'});};
    $('ytResults').append(card);
   }
  }catch(err){$('ytStatus').textContent='Hata: '+err.message}
